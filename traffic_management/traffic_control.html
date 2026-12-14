@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Junction — Smart Traffic Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#111722;
+    --panel-2:#161e2c;
+    --border:#222b3a;
+    --text:#e7edf5;
+    --text-dim:#8a96a8;
+    --text-faint:#566174;
+    --accent:#46d9c9;
+    --accent-dim:#1f5b54;
+    --go:#2ecc71;
+    --caution:#f5a623;
+    --stop:#e74c3c;
+    --go-dim:#16382a;
+    --caution-dim:#3a2c12;
+    --stop-dim:#3a1c1c;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(70,217,201,0.06), transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  ::selection{background:var(--accent-dim); color:#fff;}
+
+  /* ---------- scrollbars ---------- */
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border); border-radius:8px;}
+
+  /* ================= LOGIN ================= */
+  #loginScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    position:relative;
+    overflow:hidden;
+  }
+  #loginScreen::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(circle at center, black, transparent 75%);
+    pointer-events:none;
+  }
+  .login-card{
+    position:relative;
+    width:100%;
+    max-width:380px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:36px 32px 30px;
+    box-shadow:0 24px 60px -20px rgba(0,0,0,0.6);
+  }
+  .login-mark{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:26px;
+  }
+  .login-mark .dot3{display:flex; flex-direction:column; gap:3px;}
+  .login-mark .dot3 span{width:9px; height:9px; border-radius:50%; display:block;}
+  .login-mark .dot3 span:nth-child(1){background:var(--stop);}
+  .login-mark .dot3 span:nth-child(2){background:var(--caution);}
+  .login-mark .dot3 span:nth-child(3){background:var(--go); box-shadow:0 0 8px var(--go);}
+  .login-mark h1{
+    font-family:var(--font-display);
+    font-size:1.25rem;
+    font-weight:700;
+    letter-spacing:0.2px;
+  }
+  .login-mark span{color:var(--text-dim); font-size:0.78rem; font-family:var(--font-mono);}
+  .login-card h2{
+    font-family:var(--font-display);
+    font-size:1rem;
+    font-weight:600;
+    margin-bottom:4px;
+  }
+  .login-card p.sub{color:var(--text-dim); font-size:0.85rem; margin-bottom:22px;}
+  .field{margin-bottom:16px;}
+  .field label{
+    display:block;
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--text-dim);
+    margin-bottom:6px;
+    font-weight:600;
+  }
+  .field input{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:11px 12px;
+    color:var(--text);
+    font-family:var(--font-mono);
+    font-size:0.9rem;
+    outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .field input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(70,217,201,0.12);}
+  .btn{
+    width:100%;
+    padding:12px;
+    border-radius:8px;
+    border:none;
+    background:var(--accent);
+    color:#06201c;
+    font-weight:700;
+    font-family:var(--font-body);
+    font-size:0.9rem;
+    cursor:pointer;
+    transition:filter .15s ease, transform .05s ease;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:translateY(1px);}
+  .btn.secondary{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text);
+  }
+  .btn.danger{background:var(--stop); color:#fff;}
+  .btn.small{width:auto; padding:8px 14px; font-size:0.8rem;}
+  .login-error{
+    background:var(--stop-dim);
+    border:1px solid #5c2424;
+    color:#ffb4b0;
+    font-size:0.8rem;
+    padding:9px 11px;
+    border-radius:8px;
+    margin-bottom:14px;
+    display:none;
+  }
+  .login-hint{
+    margin-top:18px;
+    font-size:0.74rem;
+    color:var(--text-faint);
+    font-family:var(--font-mono);
+    text-align:center;
+    line-height:1.6;
+  }
+
+  /* ================= APP SHELL ================= */
+  #app{display:none; min-height:100vh; grid-template-columns:230px 1fr;}
+  #app.active{display:grid;}
+
+  /* ---------- sidebar ---------- */
+  .sidebar{
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    padding:22px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:9px;
+    padding:0 8px 20px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:14px;
+  }
+  .brand .dot3{display:flex; flex-direction:column; gap:3px;}
+  .brand .dot3 span{width:7px; height:7px; border-radius:50%; display:block;}
+  .brand .dot3 span:nth-child(1){background:var(--stop);}
+  .brand .dot3 span:nth-child(2){background:var(--caution);}
+  .brand .dot3 span:nth-child(3){background:var(--go);}
+  .brand b{font-family:var(--font-display); font-size:1.02rem;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px;
+    border-radius:8px;
+    color:var(--text-dim);
+    font-size:0.87rem;
+    font-weight:500;
+    cursor:pointer;
+    border:1px solid transparent;
+    transition:background .12s ease, color .12s ease;
+  }
+  .nav-item svg{width:16px; height:16px; flex-shrink:0;}
+  .nav-item:hover{background:var(--panel-2); color:var(--text);}
+  .nav-item.active{background:var(--panel-2); color:var(--accent); border-color:var(--border);}
+  .nav-section-label{
+    font-size:0.65rem; text-transform:uppercase; letter-spacing:0.08em;
+    color:var(--text-faint); padding:14px 12px 6px; font-weight:700;
+  }
+  .sidebar-footer{margin-top:auto; padding:12px 8px 0; border-top:1px solid var(--border);}
+  .who{display:flex; align-items:center; gap:9px; padding:10px 4px;}
+  .avatar{
+    width:30px; height:30px; border-radius:50%;
+    background:linear-gradient(135deg, var(--accent), #2a7d73);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-display); font-weight:700; font-size:0.8rem; color:#06201c;
+    flex-shrink:0;
+  }
+  .who .meta b{display:block; font-size:0.82rem;}
+  .who .meta span{font-size:0.7rem; color:var(--text-dim); text-transform:capitalize;}
+  .logout-link{
+    margin-top:8px; width:100%; text-align:left; background:none; border:none;
+    color:var(--text-dim); font-size:0.78rem; padding:8px 4px; cursor:pointer; font-family:var(--font-body);
+  }
+  .logout-link:hover{color:var(--stop);}
+
+  /* ---------- main ---------- */
+  .main{padding:22px 28px 40px; overflow-y:auto; height:100vh;}
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:24px; gap:16px; flex-wrap:wrap;
+  }
+  .topbar h2{font-family:var(--font-display); font-size:1.3rem; font-weight:700;}
+  .topbar p{color:var(--text-dim); font-size:0.83rem; margin-top:3px;}
+  .clock{
+    font-family:var(--font-mono); font-size:0.82rem; color:var(--text-dim);
+    background:var(--panel); border:1px solid var(--border); padding:8px 14px; border-radius:8px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .clock .live-dot{width:7px; height:7px; border-radius:50%; background:var(--go); box-shadow:0 0 6px var(--go); animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.35;}}
+
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  /* ---------- stat cards ---------- */
+  .stat-grid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr));
+    gap:14px; margin-bottom:26px;
+  }
+  .stat-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 18px;
+  }
+  .stat-card .label{font-size:0.72rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; font-weight:600;}
+  .stat-card .value{font-family:var(--font-mono); font-size:1.7rem; font-weight:700; margin-top:6px;}
+  .stat-card .delta{font-size:0.75rem; margin-top:4px; color:var(--text-faint);}
+  .stat-card .value.go{color:var(--go);} .stat-card .value.stop{color:var(--stop);} .stat-card .value.caution{color:var(--caution);}
+
+  /* ---------- intersection cards ---------- */
+  .section-title{
+    font-family:var(--font-display); font-size:0.95rem; font-weight:600;
+    margin:6px 0 14px; display:flex; align-items:center; gap:8px;
+  }
+  .grid-cards{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(290px,1fr));
+    gap:16px; margin-bottom:30px;
+  }
+  .junction-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px;
+  }
+  .junction-card .jc-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;}
+  .junction-card h3{font-size:0.92rem; font-weight:600; font-family:var(--font-body); margin-bottom:2px;}
+  .junction-card .zone{font-size:0.74rem; color:var(--text-dim);}
+  .badge{
+    font-size:0.68rem; padding:3px 8px; border-radius:20px; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.04em; font-family:var(--font-mono);
+  }
+  .badge.auto{background:var(--accent-dim); color:var(--accent);}
+  .badge.manual{background:#3a2c12; color:var(--caution);}
+
+  .signal-row{display:flex; align-items:center; gap:16px; margin-bottom:14px;}
+  .signal-head{
+    display:flex; flex-direction:column; gap:5px;
+    background:#06090e; padding:7px; border-radius:8px; border:1px solid var(--border);
+  }
+  .light{width:14px; height:14px; border-radius:50%; background:#1c2330; transition:all .2s ease;}
+  .light.red.on{background:var(--stop); box-shadow:0 0 10px var(--stop);}
+  .light.amber.on{background:var(--caution); box-shadow:0 0 10px var(--caution);}
+  .light.green.on{background:var(--go); box-shadow:0 0 10px var(--go);}
+
+  .signal-info{flex:1;}
+  .signal-info .state-label{font-family:var(--font-mono); font-size:0.85rem; font-weight:700; text-transform:uppercase; margin-bottom:2px;}
+  .signal-info .state-label.red{color:var(--stop);}
+  .signal-info .state-label.amber{color:var(--caution);}
+  .signal-info .state-label.green{color:var(--go);}
+  .signal-info .timer{font-size:0.74rem; color:var(--text-dim); font-family:var(--font-mono);}
+
+  .vehicle-readout{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:10px 12px; margin-bottom:12px;
+  }
+  .vehicle-readout .vcount{font-family:var(--font-mono); font-size:1.3rem; font-weight:700;}
+  .vehicle-readout .vlabel{font-size:0.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.05em;}
+  .bars{display:flex; align-items:flex-end; gap:3px; height:30px;}
+  .bars i{width:4px; background:var(--accent-dim); border-radius:2px; display:block;}
+
+  .jc-controls{display:flex; gap:6px; flex-wrap:wrap;}
+  .light-btn{
+    flex:1; border:1px solid var(--border); background:var(--panel-2); color:var(--text-dim);
+    padding:8px 0; border-radius:7px; font-family:var(--font-mono); font-size:0.72rem; font-weight:700;
+    text-transform:uppercase; cursor:pointer; transition:all .12s ease;
+  }
+  .light-btn.red:hover{border-color:var(--stop); color:var(--stop);}
+  .light-btn.amber:hover{border-color:var(--caution); color:var(--caution);}
+  .light-btn.green:hover{border-color:var(--go); color:var(--go);}
+  .light-btn.mode{flex:1.4; color:var(--accent); border-color:var(--accent-dim);}
+
+  /* ---------- tables ---------- */
+  .panel-box{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:24px;}
+  table{width:100%; border-collapse:collapse;}
+  thead th{
+    text-align:left; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em;
+    color:var(--text-dim); padding:12px 16px; border-bottom:1px solid var(--border); font-weight:700;
+    background:var(--panel-2);
+  }
+  tbody td{padding:11px 16px; font-size:0.84rem; border-bottom:1px solid var(--border); vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:rgba(255,255,255,0.015);}
+  td.mono, .mono-cell{font-family:var(--font-mono);}
+
+  .pill{padding:3px 9px; border-radius:20px; font-size:0.7rem; font-weight:700; text-transform:capitalize; display:inline-block;}
+  .pill.red{background:var(--stop-dim); color:#ff9c97;}
+  .pill.amber{background:var(--caution-dim); color:#ffc679;}
+  .pill.green{background:var(--go-dim); color:#7be8a6;}
+  .pill.gray{background:#222b3a; color:var(--text-dim);}
+
+  /* ---------- forms ---------- */
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .form-grid .full{grid-column:1/-1;}
+  select, textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:10px 12px; color:var(--text); font-family:var(--font-body); font-size:0.85rem; outline:none;
+  }
+  select:focus, textarea:focus{border-color:var(--accent);}
+  textarea{resize:vertical; min-height:70px;}
+  .card-pad{padding:20px;}
+
+  .filter-row{display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;}
+  .chip{
+    padding:6px 13px; border-radius:20px; border:1px solid var(--border); background:var(--panel);
+    color:var(--text-dim); font-size:0.78rem; cursor:pointer; font-weight:600;
+  }
+  .chip.active{background:var(--accent-dim); border-color:var(--accent); color:var(--accent);}
+
+  .empty-state{padding:40px 20px; text-align:center; color:var(--text-faint); font-size:0.85rem;}
+
+  .toast{
+    position:fixed; bottom:24px; right:24px; background:var(--panel); border:1px solid var(--accent-dim);
+    color:var(--text); padding:12px 18px; border-radius:9px; font-size:0.83rem; box-shadow:0 12px 30px rgba(0,0,0,0.4);
+    opacity:0; transform:translateY(10px); transition:all .25s ease; pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+
+  @media (max-width:880px){
+    #app.active{grid-template-columns:1fr;}
+    .sidebar{flex-direction:row; overflow-x:auto; padding:12px; align-items:center;}
+    .brand{display:none;}
+    .nav-section-label{display:none;}
+    .sidebar-footer{display:none;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN SCREEN ================= -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-mark">
+      <div class="dot3"><span></span><span></span><span></span></div>
+      <div>
+        <h1>Junction</h1>
+        <span>traffic control / v1.0</span>
+      </div>
+    </div>
+    <h2>Sign in to the control room</h2>
+    <p class="sub">Authenticate to monitor signals and respond to incidents.</p>
+    <div class="login-error" id="loginError">Incorrect username or password. Try again.</div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" autocomplete="username" placeholder="admin" />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn">Sign in</button>
+    </form>
+    <p class="login-hint">demo credentials — admin / admin123<br>operator / operator123 (viewer-level control)</p>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="dot3"><span></span><span></span><span></span></div>
+      <b>Junction</b>
+    </div>
+
+    <div class="nav-section-label">Monitor</div>
+    <div class="nav-item active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" data-tab="signals">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="18" rx="3"/><circle cx="12" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><path d="M12 20v2"/></svg>
+      Signal Control
+    </div>
+    <div class="nav-item" data-tab="incidents">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 2.7 17a1.6 1.6 0 0 0 1.4 2.4h16a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a1.6 1.6 0 0 0-2.8 0Z"/><path d="M12 9v4"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></svg>
+      Incidents
+    </div>
+    <div class="nav-item" data-tab="records">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17h4v4H3zM10 10h4v11h-4zM17 4h4v17h-4z"/></svg>
+      Records
+    </div>
+
+    <div class="nav-section-label" id="adminNavLabel">Administration</div>
+    <div class="nav-item" data-tab="admin" id="adminNavItem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      Admin
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="who">
+        <div class="avatar" id="avatarInitial">A</div>
+        <div class="meta">
+          <b id="whoName">—</b>
+          <span id="whoRole">—</span>
+        </div>
+      </div>
+      <button class="logout-link" id="logoutBtn">Sign out →</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2 id="pageTitle">Dashboard</h2>
+        <p id="pageSub">Live overview of the signal network</p>
+      </div>
+      <div class="clock"><span class="live-dot"></span><span id="clockText">--:--:--</span></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="tab-panel active" id="tab-dashboard">
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="section-title">Intersections — live view</div>
+      <div class="grid-cards" id="dashCards"></div>
+    </section>
+
+    <!-- SIGNAL CONTROL -->
+    <section class="tab-panel" id="tab-signals">
+      <div class="section-title">All signals — manual override</div>
+      <div class="grid-cards" id="signalCards"></div>
+    </section>
+
+    <!-- INCIDENTS -->
+    <section class="tab-panel" id="tab-incidents">
+      <div class="panel-box card-pad" style="margin-bottom:22px;">
+        <div class="section-title" style="margin-top:0;">Report an incident</div>
+        <form id="incidentForm">
+          <div class="form-grid">
+            <div class="field"><label>Location</label>
+              <select id="incLocation"></select>
+            </div>
+            <div class="field"><label>Type</label>
+              <select id="incType">
+                <option value="accident">Accident</option>
+                <option value="breakdown">Vehicle breakdown</option>
+                <option value="hazard">Road hazard</option>
+                <option value="signal_fault">Signal fault</option>
+                <option value="congestion">Severe congestion</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="field"><label>Severity</label>
+              <select id="incSeverity">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+            <div class="field"><label>Reported by</label>
+              <input type="text" id="incReporter" disabled style="opacity:.7;">
+            </div>
+            <div class="field full"><label>Description</label>
+              <textarea id="incDescription" placeholder="What's happening, and what response is needed?"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn small" style="margin-top:6px;">Submit report</button>
+        </form>
+      </div>
+
+      <div class="section-title">Incident log</div>
+      <div class="filter-row" id="incidentFilters">
+        <div class="chip active" data-status="all">All</div>
+        <div class="chip" data-status="reported">Reported</div>
+        <div class="chip" data-status="acknowledged">Acknowledged</div>
+        <div class="chip" data-status="in_progress">In progress</div>
+        <div class="chip" data-status="resolved">Resolved</div>
+      </div>
+      <div class="panel-box">
+        <table>
+          <thead><tr><th>ID</th><th>Location</th><th>Type</th><th>Severity</th><th>Status</th><th>Reported</th><th></th></tr></thead>
+          <tbody id="incidentTableBody"></tbody>
+        </table>
+        <div class="empty-state" id="incidentEmpty" style="display:none;">No incidents match this filter.</div>
+      </div>
+    </section>
+
+    <!-- RECORDS -->
+    <section class="tab-panel" id="tab-records">
+      <div class="section-title">Vehicle count records</div>
+      <div class="filter-row" id="recordFilter">
+        <div class="chip active" data-loc="all">All intersections</div>
+      </div>
+      <div class="panel-box">
+        <table>
+          <thead><tr><th>Record ID</th><th>Intersection</th><th>Timestamp</th><th>Vehicle count</th><th>Avg speed</th><th>Congestion</th><th>Signal state</th></tr></thead>
+          <tbody id="recordsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ADMIN -->
+    <section class="tab-panel" id="tab-admin">
+      <div class="section-title">User accounts</div>
+      <div class="panel-box" style="margin-bottom:24px;">
+        <table>
+          <thead><tr><th>ID</th><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-box card-pad">
+        <div class="section-title" style="margin-top:0;">Add user</div>
+        <form id="userForm">
+          <div class="form-grid">
+            <div class="field"><label>Username</label><input type="text" id="newUsername" placeholder="j.operator"></div>
+            <div class="field"><label>Full name</label><input type="text" id="newFullname" placeholder="Jane Operator"></div>
+            <div class="field"><label>Role</label>
+              <select id="newRole">
+                <option value="operator">Operator</option>
+                <option value="admin">Admin</option>
+                <option value="viewer">Viewer</option>
+              </select>
+            </div>
+            <div class="field"><label>Temporary password</label><input type="text" id="newPassword" placeholder="••••••••"></div>
+          </div>
+          <button type="submit" class="btn small" style="margin-top:6px;">Create account</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   IN-MEMORY DATA LAYER — mirrors the SQL schema:
+   users / signals / records / incidents
+   (A real deployment would replace this with API calls to a
+   backend hitting the traffic_management database.)
+   ============================================================ */
+const state = {
+  currentUser: null,
+  users: [
+    { user_id:1, username:'admin', password:'admin123', full_name:'System Administrator', role:'admin', is_active:true },
+    { user_id:2, username:'operator', password:'operator123', full_name:'Asha Mire', role:'operator', is_active:true },
+  ],
+  signals: [
+    { signal_id:1, intersection:'5th Ave & Main St', zone:'Downtown', current_state:'green', control_mode:'auto', timer:18, vehicle_count:24, history:[] },
+    { signal_id:2, intersection:'Airport Rd & 26 June St', zone:'East Zone', current_state:'red', control_mode:'auto', timer:12, vehicle_count:41, history:[] },
+    { signal_id:3, intersection:'National Hwy & Sha-Calaamad', zone:'North Zone', current_state:'amber', control_mode:'manual', timer:4, vehicle_count:9, history:[] },
+    { signal_id:4, intersection:'Hargeisa Stadium Rd', zone:'South Zone', current_state:'green', control_mode:'auto', timer:21, vehicle_count:33, history:[] },
+  ],
+  records: [],
+  incidents: [
+    { incident_id:1, signal_id:2, incident_type:'congestion', severity:'medium', location_desc:'Airport Rd & 26 June St', description:'Heavy backup during morning peak.', status:'in_progress', reported_by:'admin', reported_at:new Date(Date.now()-3600e3*3) },
+    { incident_id:2, signal_id:3, incident_type:'signal_fault', severity:'high', location_desc:'National Hwy & Sha-Calaamad', description:'Signal stuck on amber, switched to manual control.', status:'acknowledged', reported_by:'operator', reported_at:new Date(Date.now()-3600e3*1) },
+  ],
+  nextIncidentId: 3,
+  nextUserId: 3,
+  nextRecordId: 1,
+  recordFilterLoc: 'all',
+  incidentFilterStatus: 'all',
+};
+
+// seed some historical records
+state.signals.forEach(sig=>{
+  for(let i=0;i<6;i++){
+    state.records.push({
+      record_id: state.nextRecordId++,
+      signal_id: sig.signal_id,
+      intersection: sig.intersection,
+      recorded_at: new Date(Date.now() - (6-i)*15*60000),
+      vehicle_count: Math.floor(Math.random()*40)+5,
+      avg_speed_kmh: (Math.random()*30+15).toFixed(1),
+      congestion_level: ['low','low','moderate','high'][Math.floor(Math.random()*4)],
+      signal_state_at_time: ['red','amber','green'][Math.floor(Math.random()*3)],
+    });
+  }
+});
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+/* ---------------- LOGIN ---------------- */
+$('#loginForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const u = $('#username').value.trim();
+  const p = $('#password').value;
+  const user = state.users.find(x=>x.username===u && x.password===p && x.is_active);
+  if(!user){
+    $('#loginError').style.display='block';
+    return;
+  }
+  $('#loginError').style.display='none';
+  state.currentUser = user;
+  user.last_login_at = new Date();
+  $('#loginScreen').style.display='none';
+  $('#app').classList.add('active');
+  $('#whoName').textContent = user.full_name;
+  $('#whoRole').textContent = user.role;
+  $('#avatarInitial').textContent = user.full_name.charAt(0).toUpperCase();
+  $('#incReporter').value = user.full_name + ' (' + user.role + ')';
+  if(user.role !== 'admin'){
+    $('#adminNavItem').style.display='none';
+    $('#adminNavLabel').style.display='none';
+  } else {
+    $('#adminNavItem').style.display='flex';
+    $('#adminNavLabel').style.display='block';
+  }
+  renderAll();
+  toast('Signed in as ' + user.full_name);
+});
+
+$('#logoutBtn').addEventListener('click', ()=>{
+  state.currentUser = null;
+  $('#app').classList.remove('active');
+  $('#loginScreen').style.display='flex';
+  $('#username').value=''; $('#password').value='';
+});
+
+/* ---------------- NAV ---------------- */
+$$('.nav-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    if(item.id==='adminNavItem' && state.currentUser?.role!=='admin') return;
+    $$('.nav-item').forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+    $$('.tab-panel').forEach(p=>p.classList.remove('active'));
+    const tab = item.dataset.tab;
+    $('#tab-'+tab).classList.add('active');
+    const titles = {
+      dashboard:['Dashboard','Live overview of the signal network'],
+      signals:['Signal Control','Override timing and switch lights manually'],
+      incidents:['Incidents','Report and track issues across the network'],
+      records:['Records','Historical vehicle count and signal logs'],
+      admin:['Admin','Manage operator accounts'],
+    };
+    $('#pageTitle').textContent = titles[tab][0];
+    $('#pageSub').textContent = titles[tab][1];
+    if(tab==='records') renderRecords();
+  });
+});
+
+/* ---------------- CLOCK ---------------- */
+function tickClock(){
+  $('#clockText').textContent = new Date().toLocaleTimeString();
+}
+setInterval(tickClock, 1000); tickClock();
+
+/* ---------------- RENDER: STATS ---------------- */
+function renderStats(){
+  const totalSignals = state.signals.length;
+  const activeIncidents = state.incidents.filter(i=>i.status!=='resolved').length;
+  const totalVehicles = state.signals.reduce((a,s)=>a+s.vehicle_count,0);
+  const manualCount = state.signals.filter(s=>s.control_mode==='manual').length;
+  $('#statGrid').innerHTML = `
+    <div class="stat-card"><div class="label">Signals online</div><div class="value go">${totalSignals}</div><div class="delta">across 4 zones</div></div>
+    <div class="stat-card"><div class="label">Active incidents</div><div class="value ${activeIncidents>0?'stop':''}">${activeIncidents}</div><div class="delta">${state.incidents.length} total logged</div></div>
+    <div class="stat-card"><div class="label">Vehicles detected (now)</div><div class="value">${totalVehicles}</div><div class="delta">live sensor feed</div></div>
+    <div class="stat-card"><div class="label">Manual overrides</div><div class="value ${manualCount>0?'caution':''}">${manualCount}</div><div class="delta">signals off auto-cycle</div></div>
+  `;
+}
+
+/* ---------------- RENDER: JUNCTION CARD (shared by dashboard + signals tab) ---------------- */
+function lightHeadSVG(sig){
+  return `
+    <div class="signal-head">
+      <span class="light red ${sig.current_state==='red'?'on':''}"></span>
+      <span class="light amber ${sig.current_state==='amber'?'on':''}"></span>
+      <span class="light green ${sig.current_state==='green'?'on':''}"></span>
+    </div>`;
+}
+function barsSVG(count){
+  let bars='';
+  for(let i=0;i<10;i++){
+    const h = Math.max(4, Math.min(30, (count/5)*3 + Math.random()*6));
+    bars += `<i style="height:${h}px; background:${i>7?'var(--accent)':'var(--accent-dim)'}"></i>`;
+  }
+  return bars;
+}
+function junctionCard(sig, controllable){
+  const stateLabel = sig.current_state.toUpperCase();
+  return `
+  <div class="junction-card" data-signal="${sig.signal_id}">
+    <div class="jc-head">
+      <div>
+        <h3>${sig.intersection}</h3>
+        <div class="zone">${sig.zone}</div>
+      </div>
+      <span class="badge ${sig.control_mode}">${sig.control_mode}</span>
+    </div>
+    <div class="signal-row">
+      ${lightHeadSVG(sig)}
+      <div class="signal-info">
+        <div class="state-label ${sig.current_state}">${stateLabel}</div>
+        <div class="timer">next change in ${sig.timer}s</div>
+      </div>
+    </div>
+    <div class="vehicle-readout">
+      <div>
+        <div class="vcount">${sig.vehicle_count}</div>
+        <div class="vlabel">vehicles / interval</div>
+      </div>
+      <div class="bars">${barsSVG(sig.vehicle_count)}</div>
+    </div>
+    ${controllable ? `
+    <div class="jc-controls">
+      <button class="light-btn red" data-action="set" data-state="red">Red</button>
+      <button class="light-btn amber" data-action="set" data-state="amber">Amber</button>
+      <button class="light-btn green" data-action="set" data-state="green">Green</button>
+      <button class="light-btn mode" data-action="toggle-mode">${sig.control_mode==='auto'?'Go manual':'Resume auto'}</button>
+    </div>` : ''}
+  </div>`;
+}
+
+function renderDashCards(){
+  $('#dashCards').innerHTML = state.signals.map(s=>junctionCard(s,false)).join('');
+}
+function renderSignalCards(){
+  $('#signalCards').innerHTML = state.signals.map(s=>junctionCard(s,true)).join('');
+  $$('#signalCards [data-action="set"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const card = btn.closest('.junction-card');
+      const sig = state.signals.find(s=>s.signal_id==card.dataset.signal);
+      sig.current_state = btn.dataset.state;
+      sig.control_mode = 'manual';
+      sig.timer = 30;
+      sig.last_changed_by = state.currentUser.username;
+      renderAll();
+      toast(`${sig.intersection} set to ${btn.dataset.state.toUpperCase()} (manual)`);
+    });
+  });
+  $$('#signalCards [data-action="toggle-mode"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const card = btn.closest('.junction-card');
+      const sig = state.signals.find(s=>s.signal_id==card.dataset.signal);
+      sig.control_mode = sig.control_mode==='auto' ? 'manual' : 'auto';
+      renderAll();
+      toast(`${sig.intersection} switched to ${sig.control_mode.toUpperCase()} mode`);
+    });
+  });
+}
+
+/* ---------------- AUTO SIGNAL CYCLE + LIVE COUNTS ---------------- */
+const cycleOrder = {red:'green', green:'amber', amber:'red'};
+const cycleDuration = {red:30, green:25, amber:5};
+setInterval(()=>{
+  state.signals.forEach(sig=>{
+    sig.timer -= 1;
+    // simulate small vehicle count drift
+    sig.vehicle_count = Math.max(0, sig.vehicle_count + Math.floor(Math.random()*7) - 3);
+    if(sig.timer <= 0 && sig.control_mode==='auto'){
+      sig.current_state = cycleOrder[sig.current_state];
+      sig.timer = cycleDuration[sig.current_state];
+      // log a record on green->amber transition (end of a cycle)
+      state.records.unshift({
+        record_id: state.nextRecordId++,
+        signal_id: sig.signal_id,
+        intersection: sig.intersection,
+        recorded_at: new Date(),
+        vehicle_count: sig.vehicle_count,
+        avg_speed_kmh: (Math.random()*30+15).toFixed(1),
+        congestion_level: sig.vehicle_count>35?'high':sig.vehicle_count>20?'moderate':'low',
+        signal_state_at_time: sig.current_state,
+      });
+    } else if(sig.timer < 0){
+      sig.timer = 0; // manual: hold state, don't go negative forever
+    }
+  });
+  if(state.currentUser){
+    renderStats();
+    const activeTab = $('.nav-item.active')?.dataset.tab;
+    if(activeTab==='dashboard') renderDashCards();
+    if(activeTab==='signals') renderSignalCards();
+  }
+}, 1000);
+
+/* ---------------- INCIDENTS ---------------- */
+function populateIncidentLocations(){
+  $('#incLocation').innerHTML = state.signals.map(s=>`<option value="${s.signal_id}">${s.intersection}</option>`).join('')
+    + `<option value="">Other location (see description)</option>`;
+}
+$('#incidentForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const sigId = $('#incLocation').value;
+  const sig = state.signals.find(s=>s.signal_id==sigId);
+  const desc = $('#incDescription').value.trim();
+  if(!desc){ toast('Please add a short description.'); return; }
+  state.incidents.unshift({
+    incident_id: state.nextIncidentId++,
+    signal_id: sig ? sig.signal_id : null,
+    incident_type: $('#incType').value,
+    severity: $('#incSeverity').value,
+    location_desc: sig ? sig.intersection : 'Unspecified location',
+    description: desc,
+    status: 'reported',
+    reported_by: state.currentUser.username,
+    reported_at: new Date(),
+  });
+  $('#incidentForm').reset();
+  $('#incReporter').value = state.currentUser.full_name + ' (' + state.currentUser.role + ')';
+  renderIncidents();
+  renderStats();
+  toast('Incident reported');
+});
+
+$('#incidentFilters').addEventListener('click', e=>{
+  const chip = e.target.closest('.chip');
+  if(!chip) return;
+  $$('#incidentFilters .chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  state.incidentFilterStatus = chip.dataset.status;
+  renderIncidents();
+});
+
+const statusOrder = ['reported','acknowledged','in_progress','resolved'];
+function renderIncidents(){
+  let list = state.incidents;
+  if(state.incidentFilterStatus !== 'all'){
+    list = list.filter(i=>i.status === state.incidentFilterStatus);
+  }
+  list = [...list].sort((a,b)=>b.reported_at - a.reported_at);
+  $('#incidentEmpty').style.display = list.length ? 'none' : 'block';
+  $('#incidentTableBody').innerHTML = list.map(inc=>{
+    const nextStatus = statusOrder[Math.min(statusOrder.indexOf(inc.status)+1, statusOrder.length-1)];
+    const canAdvance = inc.status !== 'resolved';
+    return `
+    <tr>
+      <td class="mono">#${String(inc.incident_id).padStart(3,'0')}</td>
+      <td>${inc.location_desc}</td>
+      <td style="text-transform:capitalize;">${inc.incident_type.replace('_',' ')}</td>
+      <td><span class="pill ${sevColor(inc.severity)}">${inc.severity}</span></td>
+      <td><span class="pill ${statusColor(inc.status)}">${inc.status.replace('_',' ')}</span></td>
+      <td class="mono" style="color:var(--text-dim); font-size:0.78rem;">${timeAgo(inc.reported_at)}</td>
+      <td>${canAdvance ? `<button class="btn secondary small" data-advance="${inc.incident_id}" data-next="${nextStatus}">Mark ${nextStatus.replace('_',' ')}</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+  $$('[data-advance]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const inc = state.incidents.find(i=>i.incident_id==btn.dataset.advance);
+      inc.status = btn.dataset.next;
+      if(inc.status==='resolved') inc.resolved_at = new Date();
+      renderIncidents();
+      renderStats();
+      toast(`Incident #${inc.incident_id} marked ${inc.status.replace('_',' ')}`);
+    });
+  });
+}
+function sevColor(s){ return s==='critical'||s==='high' ? 'red' : s==='medium' ? 'amber' : 'gray'; }
+function statusColor(s){
+  if(s==='resolved') return 'green';
+  if(s==='reported') return 'red';
+  return 'amber';
+}
+function timeAgo(date){
+  const mins = Math.floor((Date.now()-date.getTime())/60000);
+  if(mins < 1) return 'just now';
+  if(mins < 60) return mins+'m ago';
+  const hrs = Math.floor(mins/60);
+  if(hrs < 24) return hrs+'h ago';
+  return Math.floor(hrs/24)+'d ago';
+}
+
+/* ---------------- RECORDS ---------------- */
+function populateRecordFilters(){
+  const filterEl = $('#recordFilter');
+  filterEl.innerHTML = `<div class="chip active" data-loc="all">All intersections</div>` +
+    state.signals.map(s=>`<div class="chip" data-loc="${s.signal_id}">${s.intersection}</div>`).join('');
+  filterEl.addEventListener('click', e=>{
+    const chip = e.target.closest('.chip');
+    if(!chip) return;
+    $$('#recordFilter .chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    state.recordFilterLoc = chip.dataset.loc;
+    renderRecords();
+  });
+}
+function renderRecords(){
+  let list = state.records;
+  if(state.recordFilterLoc !== 'all'){
+    list = list.filter(r=>r.signal_id == state.recordFilterLoc);
+  }
+  list = [...list].sort((a,b)=>b.recorded_at - a.recorded_at).slice(0,60);
+  $('#recordsTableBody').innerHTML = list.map(r=>`
+    <tr>
+      <td class="mono">#${String(r.record_id).padStart(4,'0')}</td>
+      <td>${r.intersection}</td>
+      <td class="mono" style="font-size:0.78rem; color:var(--text-dim);">${r.recorded_at.toLocaleString()}</td>
+      <td class="mono">${r.vehicle_count}</td>
+      <td class="mono">${r.avg_speed_kmh} km/h</td>
+      <td><span class="pill ${congColor(r.congestion_level)}">${r.congestion_level}</span></td>
+      <td><span class="pill ${statePillColor(r.signal_state_at_time)}">${r.signal_state_at_time}</span></td>
+    </tr>`).join('') || `<tr><td colspan="7" class="empty-state">No records yet for this intersection.</td></tr>`;
+}
+function congColor(c){ return c==='high'||c==='severe' ? 'red' : c==='moderate' ? 'amber' : 'green'; }
+function statePillColor(s){ return s==='red'?'red':s==='amber'?'amber':'green'; }
+
+/* ---------------- ADMIN ---------------- */
+function renderUsers(){
+  $('#usersTableBody').innerHTML = state.users.map(u=>`
+    <tr>
+      <td class="mono">${u.user_id}</td>
+      <td>${u.username}</td>
+      <td>${u.full_name}</td>
+      <td style="text-transform:capitalize;">${u.role}</td>
+      <td><span class="pill ${u.is_active?'green':'gray'}">${u.is_active?'active':'disabled'}</span></td>
+      <td>${u.user_id !== state.currentUser.user_id ? `<button class="btn secondary small" data-toggle-user="${u.user_id}">${u.is_active?'Disable':'Enable'}</button>` : '<span style="color:var(--text-faint); font-size:0.78rem;">you</span>'}</td>
+    </tr>`).join('');
+  $$('[data-toggle-user]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const u = state.users.find(x=>x.user_id==btn.dataset.toggleUser);
+      u.is_active = !u.is_active;
+      renderUsers();
+      toast(`${u.username} ${u.is_active?'enabled':'disabled'}`);
+    });
+  });
+}
+$('#userForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const uname = $('#newUsername').value.trim();
+  const fname = $('#newFullname').value.trim();
+  const pwd = $('#newPassword').value.trim();
+  if(!uname || !fname || !pwd){ toast('Fill in all fields.'); return; }
+  if(state.users.some(u=>u.username===uname)){ toast('Username already exists.'); return; }
+  state.users.push({
+    user_id: state.nextUserId++,
+    username: uname, full_name: fname, role: $('#newRole').value,
+    password: pwd, is_active: true,
+  });
+  $('#userForm').reset();
+  renderUsers();
+  toast('Account created for ' + fname);
+});
+
+/* ---------------- RENDER ALL ---------------- */
+function renderAll(){
+  renderStats();
+  renderDashCards();
+  renderSignalCards();
+  populateIncidentLocations();
+  renderIncidents();
+  populateRecordFilters();
+  renderRecords();
+  if(state.currentUser.role==='admin') renderUsers();
+}
+</script>
+</body>
+</html>
